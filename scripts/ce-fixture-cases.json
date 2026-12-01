@@ -1,0 +1,161 @@
+{
+  "route": "/localization/translate",
+  "logoSha256": "c7c1fbfa73b1cfd8bc07391bcb304cdf9168e4dbb348c7912b2270a2b747f469",
+  "cases": [
+    {
+      "name": "restore_quickstart_json",
+      "input": {
+        "content": "{\"greeting\":\"Welcome, ${name}!\",\"count\":42,\"visible\":true}",
+        "format": "json",
+        "locale": "zh-CN"
+      },
+      "expected": {
+        "locale": "zh-CN",
+        "localizedContent": "{\n  \"greeting\": \"欢迎，${name}！\",\n  \"count\": 42,\n  \"visible\": true\n}"
+      },
+      "error": null,
+      "request": {
+        "input": {
+          "/greeting": "Welcome, ${name}!"
+        },
+        "locale": "zh-CN",
+        "extension": "json",
+        "model": "gpt-3.5"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "locale": "zh-CN",
+          "data": {
+            "/greeting": "欢迎，${name}！"
+          }
+        }
+      }
+    },
+    {
+      "name": "restore_nested_json",
+      "input": {
+        "content": "{\"message\": \"Welcome, ${name}!\", \"a/b~c\": [{\"label\": \"Items: %d / %s\"}, 42, false, null, \"\"]}",
+        "format": "json",
+        "locale": "zh-CN"
+      },
+      "expected": {
+        "locale": "zh-CN",
+        "localizedContent": "{\n  \"message\": \"欢迎，${name}！\",\n  \"a/b~c\": [\n    {\n      \"label\": \"项目：%d / %s\"\n    },\n    42,\n    false,\n    null,\n    \"\"\n  ]\n}"
+      },
+      "error": null,
+      "request": {
+        "input": {
+          "/message": "Welcome, ${name}!",
+          "/a~1b~0c/0/label": "Items: %d / %s"
+        },
+        "locale": "zh-CN",
+        "extension": "json",
+        "model": "gpt-3.5"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "locale": "zh-CN",
+          "data": {
+            "/message": "欢迎，${name}！",
+            "/a~1b~0c/0/label": "项目：%d / %s"
+          }
+        }
+      }
+    },
+    {
+      "name": "localize_plain_text",
+      "input": {
+        "content": "Plain fixture: {{team}}, {name} and %1$d.",
+        "format": "text",
+        "locale": "zh-CN"
+      },
+      "expected": {
+        "locale": "zh-CN",
+        "localizedContent": "文本夹具：{{team}}、{name} 和 %1$d。"
+      },
+      "error": null,
+      "request": {
+        "input": {
+          "/text": "Plain fixture: {{team}}, {name} and %1$d."
+        },
+        "locale": "zh-CN",
+        "extension": "json",
+        "model": "gpt-3.5"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "locale": "zh-CN",
+          "data": {
+            "/text": "文本夹具：{{team}}、{name} 和 %1$d。"
+          }
+        }
+      }
+    },
+    {
+      "name": "reject_missing_placeholder",
+      "input": {
+        "content": "Missing placeholder fixture: {{name}}.",
+        "format": "text",
+        "locale": "zh-CN"
+      },
+      "expected": null,
+      "error": "changed a supported placeholder",
+      "request": {
+        "input": {
+          "/text": "Missing placeholder fixture: {{name}}."
+        },
+        "locale": "zh-CN",
+        "extension": "json",
+        "model": "gpt-3.5"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "locale": "zh-CN",
+          "data": {
+            "/text": "占位符丢失。"
+          }
+        }
+      }
+    },
+    {
+      "name": "preserve_rate_limit",
+      "input": {
+        "content": "Rate limit fixture",
+        "format": "text",
+        "locale": "zh-CN"
+      },
+      "expected": null,
+      "error": "HTTP 429",
+      "request": {
+        "input": {
+          "/text": "Rate limit fixture"
+        },
+        "locale": "zh-CN",
+        "extension": "json",
+        "model": "gpt-3.5"
+      },
+      "response": {
+        "status": 429,
+        "body": {
+          "error": "fixture rate limit"
+        }
+      }
+    },
+    {
+      "name": "reject_empty_strings",
+      "input": {
+        "content": "[null, true, 12]",
+        "format": "json",
+        "locale": "zh-CN"
+      },
+      "expected": null,
+      "error": "non-empty string",
+      "request": null,
+      "response": null
+    }
+  ]
+}
