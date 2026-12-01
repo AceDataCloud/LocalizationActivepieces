@@ -67,18 +67,18 @@
     {
       "name": "localize_plain_text",
       "input": {
-        "content": "Plain fixture: {name} and %1$d.",
+        "content": "Plain fixture: {{team}}, {name} and %1$d.",
         "format": "text",
         "locale": "zh-CN"
       },
       "expected": {
         "locale": "zh-CN",
-        "localizedContent": "文本夹具：{name} 和 %1$d。"
+        "localizedContent": "文本夹具：{{team}}、{name} 和 %1$d。"
       },
       "error": null,
       "request": {
         "input": {
-          "/text": "Plain fixture: {name} and %1$d."
+          "/text": "Plain fixture: {{team}}, {name} and %1$d."
         },
         "locale": "zh-CN",
         "extension": "json",
@@ -89,7 +89,7 @@
         "body": {
           "locale": "zh-CN",
           "data": {
-            "/text": "文本夹具：{name} 和 %1$d。"
+            "/text": "文本夹具：{{team}}、{name} 和 %1$d。"
           }
         }
       }

@@ -8,6 +8,7 @@ import secrets
 import sys
 import time
 from urllib.error import HTTPError
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 BASE = "http://127.0.0.1:39128/api/v1"
@@ -91,16 +92,29 @@ def main():
         settings = original['trigger']['nextAction']['settings']
         assert settings['input']['auth']=='' and settings['errorHandlingOptions']['retryOnFailure']['value'] is False
         settings['input'] = {'auth':'', **test['input']}
+        piece_step = original['trigger']['nextAction']
+        content_from_step = '{{' in test['input']['content']
+        if content_from_step:
+            # Keep literal template tokens in a previous step's output rather than the expression field.
+            encoded = json.dumps({'content':test['input']['content']}).replace('{{',r'\u007b\u007b').replace('}}',r'\u007d\u007d')
+            settings['input']['content'] = "{{fixture_source['output']['content']}}"
+            source = {'type':'CODE','name':'fixture_source','displayName':'Literal fixture content','valid':True,'skip':False,
+                      'settings':{'sourceCode':{'code':'export const code = async () => ('+encoded+');','packageJson':'{}'},
+                                  'input':{},'errorHandlingOptions':{}},'nextAction':piece_step}
+            original['trigger']['nextAction'] = source
         status, created=api('/flows', {'projectId':project,'displayName':test['name']})
         assert status in (200,201)
         flow_path='/flows/'+created['id']+'?projectId='+project
         status, imported=api(flow_path, {'type':'IMPORT_FLOW','request':{key:original[key] for key in ('displayName','trigger','schemaVersion','notes')}})
         assert status==200
         step=imported['version']['trigger']['nextAction']
+        if content_from_step:
+            assert step['name']=='fixture_source'
+            step=step['nextAction']
         assert settings['actionName'] in metadata['actions']
         assert step['settings']['pieceName']==pack['name'] and step['settings']['pieceVersion']==pack['version']
         assert step['settings']['input']['auth']=='' and step['settings']['errorHandlingOptions']['retryOnFailure']['value'] is False
-        return flow_path,step
+        return flow_path,step,created['id'],content_from_step
 
     external_id='ce-author-synthetic-connection'
     status, connection=api('/app-connections',{
@@ -110,13 +124,8 @@ def main():
     })
     assert status==201 and connection['externalId']==external_id
 
-    receipts=[]
-    for test in config['cases']:
-        flow_path,step=upload(test)
-        step['settings']['input']['auth']="{{connections['"+external_id+"']}}"
-        status, updated=api(flow_path,{'type':'UPDATE_ACTION','request':step})
-        assert status==200
-        status, run=api('/sample-data/test-step',{'projectId':project,'flowVersionId':updated['version']['id'],'stepName':step['name']})
+    def execute(version_id, step_name, test_name):
+        status, run=api('/sample-data/test-step',{'projectId':project,'flowVersionId':version_id,'stepName':step_name})
         assert status in (200,201)
         deadline=time.monotonic()+120
         while time.monotonic()<deadline:
@@ -124,19 +133,36 @@ def main():
             if result['status'] in {'RUNNING','QUEUED'}:
                 time.sleep(.5)
                 continue
-            observed=result.get('steps',{}).get(step['name'],{})
-            if test['expected'] is not None:
-                assert result['status']=='SUCCEEDED', (test['name'],result.get('failedStep'),result.get('internalError'),observed.get('errorMessage'))
-                assert observed.get('output')==test['expected'], (test['name'],observed.get('output'))
-            else:
-                assert result['status']!='SUCCEEDED',test['name']
-                details={key:result.get(key) for key in ('failedStep','internalError')}
-                details.update(step=observed)
-                assert test['error'].lower() in json.dumps(details).lower(), (test['name'],details)
-            receipts.append({'case':test['name'],'flow_status':result['status'],'output':observed.get('output') if test['expected'] is not None else None})
-            break
+            return result,result.get('steps',{}).get(step_name,{})
+        raise AssertionError('CE did not finish '+test_name)
+
+    receipts=[]
+    for test in config['cases']:
+        flow_path,step,flow_id,content_from_step=upload(test)
+        step['settings']['input']['auth']="{{connections['"+external_id+"']}}"
+        status, updated=api(flow_path,{'type':'UPDATE_ACTION','request':step})
+        assert status==200
+        version_id=updated['version']['id']
+        if content_from_step:
+            expected_output={'content':test['input']['content']}
+            precursor,observed=execute(version_id,'fixture_source',test['name'])
+            assert precursor['status']=='SUCCEEDED' and observed.get('output')==expected_output
+            status,saved=api(flow_path,{'type':'SAVE_SAMPLE_DATA','request':{'stepName':'fixture_source','payload':expected_output,'type':'OUTPUT'}})
+            assert status==200
+            version_id=saved['version']['id']
+            sample_url='/sample-data?'+urlencode({'flowId':flow_id,'flowVersionId':version_id,'stepName':'fixture_source','projectId':project,'type':'OUTPUT'})
+            assert api(sample_url,timeout=10)[1]==expected_output
+        result,observed=execute(version_id,step['name'],test['name'])
+        if test['expected'] is not None:
+            assert result['status']=='SUCCEEDED', (test['name'],result.get('failedStep'),result.get('internalError'),observed.get('errorMessage'))
+            assert observed.get('output')==test['expected'], (test['name'],observed.get('output'))
         else:
-            raise AssertionError('CE did not finish '+test['name'])
+            assert result['status']!='SUCCEEDED',test['name']
+            details={key:result.get(key) for key in ('failedStep','internalError')}
+            details.update(step=observed)
+            assert test['error'].lower() in json.dumps(details).lower(), (test['name'],details)
+        receipts.append({'case':test['name'],'flow_status':result['status'],'output':observed.get('output') if test['expected'] is not None else None,
+                         'literal_content_mapped_from_prior_step':content_from_step})
     log=Path(sys.argv[2]).parent/'fixture-requests.jsonl'
     lines=[json.loads(line) for line in log.read_text().splitlines()]
     assert lines==[{'method':'POST','path':config['route'],'case':t['name'],'status':t['response']['status']} for t in config['cases'] if t['request'] is not None],lines

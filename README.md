@@ -10,6 +10,8 @@ Translate text or a nested JSON locale file. The action returns `localizedConten
 
 Non-empty string leaves are sent to the Beta Localization API with `gpt-3.5` and restored locally. The action accepts up to 4,096 UTF-8 bytes and 1,024 UTF-8 bytes for each text value and path together. Supported placeholders include `{name}`, `${name}`, `%{name}`, `{{name}}`, `%s`, `%d`, `%1$d`, `%(name)s` and `%%`. Use unique object keys, and send only content you may share with Ace Data Cloud. [Localization API](https://platform.acedata.cloud/documents/localization/translate) · [Privacy](https://platform.acedata.cloud/privacy)
 
+Activepieces uses double braces for expressions in configuration fields. Map the content from an earlier step when the text contains literal `{{name}}` tokens.
+
 Each invocation sends one translation request and may use Credits. The example disables automatic retries. If transport makes the result uncertain, check the original request record before running again.
 
 ## Development
