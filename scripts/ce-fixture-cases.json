@@ -156,6 +156,117 @@
       "error": "non-empty string",
       "request": null,
       "response": null
+    },
+    {
+      "name": "reject_wrong_locale",
+      "input": {
+        "content": "Wrong locale fixture",
+        "format": "text",
+        "locale": "zh-CN"
+      },
+      "expected": null,
+      "error": "requested locale",
+      "request": {
+        "input": {
+          "/text": "Wrong locale fixture"
+        },
+        "locale": "zh-CN",
+        "extension": "json",
+        "model": "gpt-3.5"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "locale": "en",
+          "data": {
+            "/text": "Hello"
+          }
+        }
+      }
+    },
+    {
+      "name": "reject_changed_path",
+      "input": {
+        "content": "Changed path fixture",
+        "format": "text",
+        "locale": "zh-CN"
+      },
+      "expected": null,
+      "error": "message paths",
+      "request": {
+        "input": {
+          "/text": "Changed path fixture"
+        },
+        "locale": "zh-CN",
+        "extension": "json",
+        "model": "gpt-3.5"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "locale": "zh-CN",
+          "data": {
+            "/other": "翻译"
+          }
+        }
+      }
+    },
+    {
+      "name": "reject_reordered_sequential",
+      "input": {
+        "content": "Items: %s / %d",
+        "format": "text",
+        "locale": "zh-CN"
+      },
+      "expected": null,
+      "error": "supported placeholder",
+      "request": {
+        "input": {
+          "/text": "Items: %s / %d"
+        },
+        "locale": "zh-CN",
+        "extension": "json",
+        "model": "gpt-3.5"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "locale": "zh-CN",
+          "data": {
+            "/text": "项目：%d / %s"
+          }
+        }
+      }
+    },
+    {
+      "name": "preserve_proto_key",
+      "input": {
+        "content": "{\"__proto__\":{\"message\":\"Hello, {name}\"},\"count\":2}",
+        "format": "json",
+        "locale": "zh-CN"
+      },
+      "expected": {
+        "localizedContent": "{\n  \"__proto__\": {\n    \"message\": \"你好，{name}\"\n  },\n  \"count\": 2\n}",
+        "locale": "zh-CN"
+      },
+      "error": null,
+      "request": {
+        "input": {
+          "/__proto__/message": "Hello, {name}"
+        },
+        "locale": "zh-CN",
+        "extension": "json",
+        "model": "gpt-3.5"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "locale": "zh-CN",
+          "data": {
+            "/__proto__/message": "你好，{name}"
+          }
+        }
+      }
     }
   ]
 }

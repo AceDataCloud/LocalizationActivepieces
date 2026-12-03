@@ -35,3 +35,22 @@ test('rejects changed placeholders, locale and invalid JSON without replay', asy
   await assert.rejects(localize.run({auth,propsValue:{...propsValue,content:'[true, null, 2]'}}),/non-empty string/);
   assert.equal(mock.mock.callCount(),2);
 });
+
+test('preserves sequential placeholder order and rejects missing message paths', async t => {
+  const mock=t.mock.method(httpClient,'sendRequest',async () => ({status:200,body:{locale,data:{'/text':'项目：%d / %s'}}}));
+  await assert.rejects(localize.run({auth,propsValue:{locale,format:'text',content:'Items: %s / %d'}}),/supported placeholder/);
+  mock.mock.mockImplementation(async () => ({status:200,body:{locale,data:{'/other':'你好'}}}));
+  await assert.rejects(localize.run({auth,propsValue:{locale,format:'text',content:'Hello'}}),/message paths/);
+  assert.equal(mock.mock.callCount(),2);
+});
+
+test('preserves an own __proto__ key without changing the object prototype', async t => {
+  const content='{"__proto__":{"message":"Hello, {name}"},"count":2}';
+  const mock=t.mock.method(httpClient,'sendRequest',async () => ({status:200,body:{locale,data:{'/__proto__/message':'你好，{name}'}}}));
+  const result=await localize.run({auth,propsValue:{locale,format:'json',content}});
+  const parsed=JSON.parse(result.localizedContent);
+  assert.equal(Object.getPrototypeOf(parsed),Object.prototype);
+  assert.equal(Object.hasOwn(parsed,'__proto__'),true);
+  assert.equal(parsed.__proto__.message,'你好，{name}');
+  assert.deepEqual(mock.mock.calls[0].arguments[0].body.input,{'/__proto__/message':'Hello, {name}'});
+});

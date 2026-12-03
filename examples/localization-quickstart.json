@@ -36,7 +36,7 @@
             "pieceName": "@acedatacloud/piece-localization",
             "actionName": "localize",
             "sampleData": {},
-            "pieceVersion": "0.1.0",
+            "pieceVersion": "0.1.1",
             "propertySettings": {
               "content": {
                 "type": "MANUAL"
